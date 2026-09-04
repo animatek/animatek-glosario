@@ -1,0 +1,70 @@
+/* Glosario Animatek. Estilos propios: el plugin no depende de que el tema
+   compile ninguna clase, asi que no se rompe si Tailwind purga. */
+.agl { --agl-borde:#1e293b; --agl-fondo:#0f172a; --agl-fondo-2:#1e293b; --agl-texto:#e2e8f0;
+       --agl-suave:#94a3b8; --agl-acento:#38bdf8; color:var(--agl-texto); }
+.agl *, .agl *::before, .agl *::after { box-sizing:border-box; }
+.agl-oculto { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+.agl-controles { display:flex; flex-direction:column; gap:1rem; margin-bottom:1.5rem; }
+.agl-buscador input { width:100%; padding:.75rem 1rem; border-radius:.75rem; border:1px solid var(--agl-borde);
+    background:var(--agl-fondo); color:var(--agl-texto); font-size:1rem; }
+.agl-buscador input:focus { outline:2px solid var(--agl-acento); outline-offset:2px; }
+
+.agl-filtros { display:flex; flex-wrap:wrap; gap:.5rem; }
+.agl-filtro { padding:.4rem .9rem; border-radius:999px; border:1px solid var(--agl-borde);
+    background:transparent; color:var(--agl-suave); cursor:pointer; font-size:.875rem; }
+.agl-filtro:hover { border-color:var(--agl-acento); color:var(--agl-texto); }
+.agl-filtro.is-activo { background:var(--agl-acento); border-color:var(--agl-acento); color:#0b1120; font-weight:600; }
+
+.agl-az { display:flex; flex-wrap:wrap; gap:.25rem; }
+.agl-letra { display:inline-flex; align-items:center; justify-content:center; min-width:1.9rem; height:1.9rem;
+    border-radius:.5rem; font-size:.8rem; text-decoration:none; color:var(--agl-suave); border:1px solid transparent; }
+.agl-letra:hover { color:var(--agl-acento); border-color:var(--agl-borde); }
+.agl-letra.is-vacia { opacity:.25; pointer-events:none; }
+
+.agl-contador { color:var(--agl-suave); font-size:.875rem; margin:0 0 1rem; }
+.agl-grupo { font-size:1.5rem; margin:2rem 0 .75rem; padding-bottom:.4rem; border-bottom:1px solid var(--agl-borde); }
+.agl-rejilla { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:1rem; }
+
+.agl-ficha { display:flex; flex-direction:column; gap:.5rem; padding:1.1rem; border-radius:1rem;
+    border:1px solid var(--agl-borde); background:rgba(15,23,42,.6); transition:border-color .2s, transform .2s; }
+.agl-ficha:hover { border-color:#475569; transform:translateY(-2px); }
+.agl-termino { margin:0; font-size:1.05rem; line-height:1.3; }
+.agl-termino a { color:var(--agl-texto); text-decoration:none; }
+.agl-termino a:hover { color:var(--agl-acento); }
+
+.agl-etiquetas { display:flex; flex-wrap:wrap; gap:.35rem; margin:0; }
+.agl-etiqueta { font-size:.7rem; letter-spacing:.03em; text-transform:uppercase; padding:.2rem .55rem;
+    border-radius:999px; border:1px solid var(--agl-borde); color:var(--agl-suave); }
+.agl-etiqueta.agl-marca { border-color:rgba(56,189,248,.35); color:var(--agl-acento); }
+a.agl-etiqueta.agl-enlace { text-decoration:none; }
+
+.agl-definicion { margin:0; font-size:.9rem; line-height:1.55; color:var(--agl-suave);
+    display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+.agl-mas { align-self:flex-start; margin-top:auto; padding:0; border:0; background:none; cursor:pointer;
+    color:var(--agl-acento); font-size:.85rem; }
+.agl-mas:hover { text-decoration:underline; }
+
+.agl-modal { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:1rem; }
+.agl-modal[hidden] { display:none; }
+.agl-modal-fondo { position:absolute; inset:0; background:rgba(2,6,23,.8); }
+.agl-modal-caja { position:relative; max-width:38rem; width:100%; max-height:80vh; overflow:auto;
+    padding:1.75rem; border-radius:1rem; border:1px solid var(--agl-borde); background:var(--agl-fondo-2); }
+.agl-modal-caja h2 { margin:0 0 .75rem; }
+.agl-modal-x { position:absolute; top:.6rem; right:.9rem; border:0; background:none; color:var(--agl-suave);
+    font-size:1.6rem; line-height:1; cursor:pointer; }
+.agl-modal-enlace { display:inline-block; margin-top:1rem; color:var(--agl-acento); }
+
+.agl-sin-resultados { margin-top:2rem; color:var(--agl-suave); }
+.agl-pagina { max-width:64rem; margin:0 auto; padding:2rem 1rem 4rem; }
+.agl-kicker { text-transform:uppercase; letter-spacing:.12em; font-size:.75rem; color:#38bdf8; margin:0 0 .25rem; }
+.agl-entradilla { color:#94a3b8; max-width:44rem; }
+.agl-migas { font-size:.85rem; color:#94a3b8; }
+.agl-cuerpo { line-height:1.7; max-width:44rem; }
+.agl-videos { margin-top:2rem; }
+.agl-volver { margin-top:2.5rem; }
+
+@media (prefers-color-scheme: light) {
+  .agl { --agl-borde:#e2e8f0; --agl-fondo:#fff; --agl-fondo-2:#fff; --agl-texto:#0f172a; --agl-suave:#475569; --agl-acento:#0284c7; }
+  .agl-ficha { background:#fff; }
+}
