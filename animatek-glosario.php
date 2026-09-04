@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Animatek Glosario
  * Description: Glosario de sintesis, VCV Rack y Bitwig como base de datos: un termino por entrada, editable desde el admin y alimentable desde el pipeline por REST.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Animatek
  * Text Domain: animatek-glosario
  * GitHub Plugin URI: animatek/animatek-glosario
@@ -195,13 +195,21 @@ function agl_terminos() {
  * El plugin solo se encarga de las fichas y de los archivos por categoria.
  */
 function agl_plantilla($template) {
+    // Si el tema trae su propia plantilla, manda el tema: el diseño es suyo.
+    // Las del plugin son solo el respaldo para que nada se quede sin pintar.
     if (is_singular('glosario')) {
+        if (locate_template('single-glosario.php')) {
+            return $template;
+        }
         $propia = AGL_PATH . 'templates/single-glosario.php';
         if (file_exists($propia)) {
             return $propia;
         }
     }
     if (is_tax('glosario_categoria')) {
+        if (locate_template(['taxonomy-glosario_categoria.php', 'archive-glosario.php'])) {
+            return $template;
+        }
         $propia = AGL_PATH . 'templates/archive-glosario.php';
         if (file_exists($propia)) {
             return $propia;
@@ -210,6 +218,17 @@ function agl_plantilla($template) {
     return $template;
 }
 add_filter('template_include', 'agl_plantilla');
+
+/**
+ * Datos estructurados en la cabecera, no dentro de una plantilla: asi siguen
+ * saliendo aunque quien pinte la ficha sea el tema.
+ */
+function agl_schema_en_cabecera() {
+    if (is_singular('glosario')) {
+        echo agl_schema_termino(get_queried_object());
+    }
+}
+add_action('wp_head', 'agl_schema_en_cabecera');
 
 function agl_assets() {
     if (is_singular('glosario') || is_tax('glosario_categoria')) {
@@ -237,7 +256,7 @@ function agl_schema_conjunto($terminos) {
         '@context'      => 'https://schema.org',
         '@type'         => 'DefinedTermSet',
         'name'          => 'Glosario de producción musical, síntesis y audio',
-        'url'           => get_post_type_archive_link('glosario'),
+        'url'           => home_url('/glosario/'),
         'hasDefinedTerm' => $items,
     ];
 
@@ -256,7 +275,7 @@ function agl_schema_termino($post) {
         'inDefinedTermSet' => [
             '@type' => 'DefinedTermSet',
             'name'  => 'Glosario Animatek',
-            'url'   => get_post_type_archive_link('glosario'),
+            'url'   => home_url('/glosario/'),
         ],
     ];
 

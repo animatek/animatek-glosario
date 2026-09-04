@@ -15,7 +15,7 @@ while (have_posts()) :
     ?>
     <main class="agl-pagina agl-ficha-completa">
         <p class="agl-migas">
-            <a href="<?php echo esc_url(get_post_type_archive_link('glosario')); ?>">Glosario</a>
+            <a href="<?php echo esc_url(home_url('/glosario/')); ?>">Glosario</a>
             <?php if ($cats && !is_wp_error($cats)) : ?>
                 &rsaquo; <a href="<?php echo esc_url(get_term_link($cats[0])); ?>"><?php echo esc_html($cats[0]->name); ?></a>
             <?php endif; ?>
@@ -45,7 +45,7 @@ while (have_posts()) :
             </section>
         <?php endif; ?>
 
-        <p class="agl-volver"><a href="<?php echo esc_url(get_post_type_archive_link('glosario')); ?>">&larr; Volver al glosario</a></p>
+        <p class="agl-volver"><a href="<?php echo esc_url(home_url('/glosario/')); ?>">&larr; Volver al glosario</a></p>
     </main>
     <?php
     echo agl_schema_termino(get_post());
