@@ -49,9 +49,29 @@ El generador que convierte `modulos usados.md` en ese JSON vive en el repo del p
 El índice emite `DefinedTermSet` y cada ficha su `DefinedTerm`, que es el marcado que
 Google entiende para glosarios.
 
+## Cómo convive con el tema
+
+El glosario anterior **no era un post**: es una página que usa la plantilla
+`page-glosario.php` del tema, y los términos vivían en un array PHP en
+`inc/glosario-data.php`. Esa plantilla ignora el contenido de la página, así que un
+shortcode dentro de ella no llegaba a ejecutarse.
+
+El plugin se impone a esa plantilla desde `template_include`. **No hay que tocar el tema
+ni volver a desplegarlo**: `page-glosario.php` y `glosario-data.php` se quedan donde están,
+inertes. Si algún día se quiere limpiar el tema, se pueden borrar los tres ficheros
+(`page-glosario.php`, `inc/glosario-data.php`, `template-parts/glosario-modal.php`), pero
+es opcional.
+
+Si existe una página publicada con slug `glosario`, el archivo del CPT se apaga solo para
+que no peleen por la misma URL. Con el filtro `agl_slug_pagina_indice` se cambia el slug.
+
 ## Al desplegar en producción
 
-1. El `/glosario/` actual es un **post**, y el archivo del plugin quiere esa misma URL.
-   Hay que despublicar el post viejo y dejar una redirección (Rank Math trae el módulo).
-2. Guardar los enlaces permanentes una vez, para que se registren las reglas nuevas.
-3. Añadir el glosario al menú: ahora mismo no está, y es la razón de que nadie lo encuentre.
+1. Subir el plugin y activarlo.
+2. Comprobar que la página `/glosario/` existe y está publicada. Su contenido puede ser
+   solo `[glosario]`, o una introducción y luego el shortcode.
+3. **Guardar los enlaces permanentes una vez** (Ajustes → Enlaces permanentes → Guardar),
+   para que se registren las URLs de los términos.
+4. Importar los términos: `wp glosario importar <json>`.
+5. **Añadir el glosario al menú.** Ahora mismo no está, y es la razón de que no lo
+   encuentre nadie.

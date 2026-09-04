@@ -19,6 +19,21 @@ define('AGL_URL', plugin_dir_url(__FILE__));
  * Tipo de contenido y taxonomia
  * ---------------------------------------------------------------------- */
 
+/**
+ * ¿Hay una pagina publicada que haga de indice del glosario?
+ * Se puede cambiar el slug con el filtro `agl_slug_pagina_indice`.
+ */
+function agl_hay_pagina_indice() {
+    static $cache = null;
+    if ($cache !== null) {
+        return $cache;
+    }
+    $slug = apply_filters('agl_slug_pagina_indice', 'glosario');
+    $pagina = get_page_by_path($slug);
+    $cache = ($pagina instanceof WP_Post) && $pagina->post_status === 'publish';
+    return $cache;
+}
+
 function agl_register_cpt() {
     register_post_type('glosario', [
         'labels' => [
@@ -32,7 +47,9 @@ function agl_register_cpt() {
             'menu_name'          => 'Glosario',
         ],
         'public'          => true,
-        'has_archive'     => 'glosario',
+        // Si existe una pagina /glosario/, manda ella y el archivo se apaga: si no,
+        // los dos pelean por la misma URL y gana el archivo, dejando la pagina muerta.
+        'has_archive'     => agl_hay_pagina_indice() ? false : 'glosario',
         'rewrite'         => ['slug' => 'glosario', 'with_front' => false],
         'menu_icon'       => 'dashicons-book-alt',
         'menu_position'   => 21,
@@ -194,8 +211,23 @@ function agl_shortcode($atts) {
 }
 add_shortcode('glosario', 'agl_shortcode');
 
-/** El archivo /glosario/ usa el mismo indice. */
+/**
+ * El archivo /glosario/ usa el mismo indice.
+ *
+ * Y si la pagina indice existe, el plugin se impone a `page-glosario.php` del tema:
+ * esa plantilla pinta un array PHP hardcodeado e ignora el contenido de la pagina,
+ * asi que sin esto el shortcode no llega a ejecutarse. Hacerlo aqui evita tener que
+ * tocar el tema y volver a desplegarlo.
+ */
 function agl_plantilla_archivo($template) {
+    $slug = apply_filters('agl_slug_pagina_indice', 'glosario');
+    if (is_page() && get_post_field('post_name', get_queried_object_id()) === $slug) {
+        $propia = AGL_PATH . 'templates/pagina-glosario.php';
+        if (file_exists($propia)) {
+            return $propia;
+        }
+    }
+
     if (is_post_type_archive('glosario') || is_tax('glosario_categoria')) {
         $propia = AGL_PATH . 'templates/archive-glosario.php';
         if (file_exists($propia)) {

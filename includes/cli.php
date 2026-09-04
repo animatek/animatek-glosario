@@ -6,7 +6,7 @@
  *   wp glosario listar
  *
  * El JSON es una lista de objetos:
- *   {"termino": "...", "definicion": "...", "categoria": "...",
+ *   {"termino": "...", "slug": "...", "definicion": "...", "categoria": "...",
  *    "tipo": "concepto|modulo", "marca": "...", "url": "...",
  *    "alias": ["..."], "videos": ["..."]}
  */
@@ -66,6 +66,9 @@ class AGL_CLI {
                 'post_content' => $definicion,
                 'post_excerpt' => $definicion,
             ];
+            if (!empty($fila['slug'])) {
+                $post['post_name'] = sanitize_title($fila['slug']);
+            }
             if ($existente) {
                 $post['ID'] = $existente->ID;
                 $id = wp_update_post($post, true);
