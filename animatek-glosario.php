@@ -5,6 +5,9 @@
  * Version: 1.0.0
  * Author: Animatek
  * Text Domain: animatek-glosario
+ * GitHub Plugin URI: animatek/animatek-glosario
+ * Primary Branch: main
+ * Release Asset: true
  */
 
 if (!defined('ABSPATH')) {
