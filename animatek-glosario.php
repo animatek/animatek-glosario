@@ -153,100 +153,65 @@ function agl_todos_los_terminos() {
 }
 
 /* -------------------------------------------------------------------------
- * Indice: shortcode [glosario]
+ * Puente con la plantilla del tema
  * ---------------------------------------------------------------------- */
 
-function agl_shortcode($atts) {
-    $atts = shortcode_atts(['tipo' => '', 'categoria' => ''], $atts, 'glosario');
+/**
+ * Devuelve los terminos con la misma forma que el array de `inc/glosario-data.php`,
+ * para que `page-glosario.php` los pinte sin cambiar nada de su diseño.
+ *
+ * Anade `url`, que el array hardcodeado no tenia: es el enlace a la ficha.
+ *
+ * @return array<int, array{term:string, slug:string, category:string, definition:string, url:string}>
+ */
+function agl_terminos() {
+    $salida = [];
 
-    $args = [
-        'post_type'   => 'glosario',
-        'post_status' => 'publish',
-        'numberposts' => -1,
-        'orderby'     => 'title',
-        'order'       => 'ASC',
-    ];
-    if ($atts['categoria'] !== '') {
-        $args['tax_query'] = [[
-            'taxonomy' => 'glosario_categoria',
-            'field'    => 'slug',
-            'terms'    => array_map('trim', explode(',', $atts['categoria'])),
-        ]];
-    }
-    $terminos = get_posts($args);
+    foreach (agl_todos_los_terminos() as $post) {
+        $cats = wp_get_post_terms($post->ID, 'glosario_categoria');
+        $categoria = ($cats && !is_wp_error($cats)) ? $cats[0]->slug : 'audio';
 
-    if ($atts['tipo'] !== '') {
-        $terminos = array_values(array_filter($terminos, function ($p) use ($atts) {
-            return get_post_meta($p->ID, 'agl_tipo', true) === $atts['tipo'];
-        }));
-    }
-
-    if (!$terminos) {
-        return '<p>El glosario todavía no tiene términos.</p>';
+        $salida[] = [
+            'term'       => $post->post_title,
+            'slug'       => $post->post_name,
+            'category'   => $categoria,
+            'definition' => agl_definicion($post->ID),
+            'url'        => get_permalink($post),
+        ];
     }
 
-    wp_enqueue_style('agl-glosario');
-    wp_enqueue_script('agl-glosario');
-
-    // Categorias presentes, para los filtros.
-    $cats = [];
-    foreach ($terminos as $t) {
-        foreach (wp_get_post_terms($t->ID, 'glosario_categoria') as $c) {
-            $cats[$c->slug] = $c->name;
-        }
-    }
-    asort($cats);
-
-    // Iniciales presentes, para el indice A-Z.
-    $iniciales = [];
-    foreach ($terminos as $t) {
-        $iniciales[agl_inicial($t->post_title)] = true;
-    }
-
-    ob_start();
-    include AGL_PATH . 'templates/indice.php';
-    $html = ob_get_clean();
-
-    return $html . agl_schema_conjunto($terminos);
+    return $salida;
 }
-add_shortcode('glosario', 'agl_shortcode');
+
+/* -------------------------------------------------------------------------
+ * Plantillas y assets de las fichas
+ * ---------------------------------------------------------------------- */
 
 /**
- * El archivo /glosario/ usa el mismo indice.
- *
- * Y si la pagina indice existe, el plugin se impone a `page-glosario.php` del tema:
- * esa plantilla pinta un array PHP hardcodeado e ignora el contenido de la pagina,
- * asi que sin esto el shortcode no llega a ejecutarse. Hacerlo aqui evita tener que
- * tocar el tema y volver a desplegarlo.
+ * El indice de /glosario/ lo pinta la plantilla del tema, que es la buena.
+ * El plugin solo se encarga de las fichas y de los archivos por categoria.
  */
-function agl_plantilla_archivo($template) {
-    $slug = apply_filters('agl_slug_pagina_indice', 'glosario');
-    if (is_page() && get_post_field('post_name', get_queried_object_id()) === $slug) {
-        $propia = AGL_PATH . 'templates/pagina-glosario.php';
-        if (file_exists($propia)) {
-            return $propia;
-        }
-    }
-
-    if (is_post_type_archive('glosario') || is_tax('glosario_categoria')) {
-        $propia = AGL_PATH . 'templates/archive-glosario.php';
-        if (file_exists($propia)) {
-            return $propia;
-        }
-    }
+function agl_plantilla($template) {
     if (is_singular('glosario')) {
         $propia = AGL_PATH . 'templates/single-glosario.php';
         if (file_exists($propia)) {
             return $propia;
         }
     }
+    if (is_tax('glosario_categoria')) {
+        $propia = AGL_PATH . 'templates/archive-glosario.php';
+        if (file_exists($propia)) {
+            return $propia;
+        }
+    }
     return $template;
 }
-add_filter('template_include', 'agl_plantilla_archivo');
+add_filter('template_include', 'agl_plantilla');
 
 function agl_assets() {
-    wp_register_style('agl-glosario', AGL_URL . 'assets/glosario.css', [], AGL_VERSION);
-    wp_register_script('agl-glosario', AGL_URL . 'assets/glosario.js', [], AGL_VERSION, true);
+    if (is_singular('glosario') || is_tax('glosario_categoria')) {
+        wp_enqueue_style('agl-glosario', AGL_URL . 'assets/glosario.css', [], AGL_VERSION);
+    }
 }
 add_action('wp_enqueue_scripts', 'agl_assets');
 

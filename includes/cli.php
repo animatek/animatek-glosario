@@ -83,8 +83,23 @@ class AGL_CLI {
                 continue;
             }
 
+            // La categoria se guarda con el mismo slug que usa el tema (vcvrack,
+            // bitwig...), para que la plantilla siga encontrando sus colores e iconos.
             if (!empty($fila['categoria'])) {
-                wp_set_object_terms($id, (array) $fila['categoria'], 'glosario_categoria', false);
+                $slug_cat = !empty($fila['categoria_slug'])
+                    ? sanitize_title($fila['categoria_slug'])
+                    : sanitize_title($fila['categoria']);
+
+                $termino_cat = get_term_by('slug', $slug_cat, 'glosario_categoria');
+                if (!$termino_cat) {
+                    $creado = wp_insert_term($fila['categoria'], 'glosario_categoria', ['slug' => $slug_cat]);
+                    if (!is_wp_error($creado)) {
+                        $termino_cat = get_term($creado['term_id'], 'glosario_categoria');
+                    }
+                }
+                if ($termino_cat && !is_wp_error($termino_cat)) {
+                    wp_set_object_terms($id, [(int) $termino_cat->term_id], 'glosario_categoria', false);
+                }
             }
 
             update_post_meta($id, 'agl_tipo', !empty($fila['tipo']) ? $fila['tipo'] : 'concepto');
