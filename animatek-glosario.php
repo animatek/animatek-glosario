@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Animatek Glosario
  * Description: Glosario de sintesis, VCV Rack y Bitwig como base de datos: un termino por entrada, editable desde el admin y alimentable desde el pipeline por REST.
- * Version: 1.0.1
+ * Version: 1.2.0
  * Author: Animatek
  * Text Domain: animatek-glosario
  * GitHub Plugin URI: animatek/animatek-glosario
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('AGL_VERSION', '1.0.0');
+define('AGL_VERSION', '1.2.0');
 define('AGL_PATH', plugin_dir_path(__FILE__));
 define('AGL_URL', plugin_dir_url(__FILE__));
 
@@ -56,7 +56,9 @@ function agl_register_cpt() {
         'rewrite'         => ['slug' => 'glosario', 'with_front' => false],
         'menu_icon'       => 'dashicons-book-alt',
         'menu_position'   => 21,
-        'supports'        => ['title', 'editor', 'excerpt', 'revisions', 'custom-fields'],
+        // 'thumbnail' para software y marcas: ahi no hay captura que deducir de la
+        // library, asi que la imagen se sube a la mediateca como en cualquier entrada.
+        'supports'        => ['title', 'editor', 'excerpt', 'revisions', 'custom-fields', 'thumbnail'],
         'show_in_rest'    => true,
         'rest_base'       => 'glosario',
         'capability_type' => 'post',
@@ -88,7 +90,14 @@ function agl_register_meta() {
         'agl_url_library' => 'string',  // ficha en la VCV Library o web del fabricante
         'agl_alias'       => 'string',  // como lo transcribe mal Whisper, uno por linea
         'agl_videos'      => 'string',  // URLs de videos donde aparece, una por linea
+        'agl_autor'       => 'string',  // quien firma el modulo en la library
+        'agl_manual'      => 'string',  // "User manual" de la ficha de la library
+        'agl_web'         => 'string',  // web oficial del plugin ("... website")
+        'agl_etiquetas'   => 'string',  // etiquetas de la library, una por linea
+        'agl_afiliado'    => 'string',  // enlace de afiliado, si lo hay: manda sobre agl_web
     ];
+
+    // La captura no se guarda: se deduce de agl_url_library en agl_captura().
 
     foreach ($campos as $clave => $tipo) {
         register_post_meta('glosario', $clave, [
@@ -135,6 +144,139 @@ function agl_lineas($valor) {
         return [];
     }
     return array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $valor))));
+}
+
+/** Los cuatro tipos de ficha. El orden es el del desplegable del metabox. */
+function agl_tipos() {
+    return ['concepto', 'modulo', 'marca', 'software'];
+}
+
+/**
+ * Terminos del glosario que son modulos de esta marca.
+ *
+ * Empareja por el campo `agl_marca`, que es texto libre, asi que se compara sin
+ * distinguir mayusculas. Es lo que da contenido a las fichas de tipo `marca`.
+ */
+function agl_modulos_de_marca($post_id) {
+    $marca = trim((string) get_the_title($post_id));
+    if ($marca === '') {
+        return [];
+    }
+
+    return get_posts([
+        'post_type'    => 'glosario',
+        'post__not_in' => [$post_id],
+        'numberposts'  => 40,
+        'orderby'      => 'title',
+        'order'        => 'ASC',
+        'meta_query'   => [[
+            'key'     => 'agl_marca',
+            'value'   => $marca,
+            'compare' => '=',
+        ]],
+    ]);
+}
+
+/**
+ * URL de la captura del modulo en la VCV Library, deducida de agl_url_library.
+ *
+ * No hay campo para esto a proposito: la library sirve las capturas en una ruta fija
+ * a partir de la marca y el modulo, que ya estan en el enlace a la ficha oficial. Un
+ * campo aparte seria el mismo dato dos veces, y el dia que se corrige un enlace roto
+ * la imagen se arregla sola.
+ *
+ * Solo valen los enlaces con forma `library.vcvrack.com/Marca/Modulo`. Las paginas de
+ * marca y las busquedas (`/?brand=Vult`, `/squinkylabs-plug1`) no tienen captura, y
+ * son justo las entradas que en realidad son marcas y no modulos.
+ */
+function agl_captura($post_id) {
+    $url = trim((string) get_post_meta($post_id, 'agl_url_library', true));
+    if ($url === '') {
+        return '';
+    }
+
+    $partes = wp_parse_url($url);
+    if (empty($partes['host']) || 'library.vcvrack.com' !== $partes['host']) {
+        return '';
+    }
+    if (!empty($partes['query']) || empty($partes['path'])) {
+        return '';
+    }
+
+    $trozos = array_values(array_filter(explode('/', $partes['path'])));
+    if (count($trozos) !== 2) {
+        return '';
+    }
+
+    // La library sirve cada captura en png y en webp; el webp de 400 pesa la mitad
+    // (128 KB frente a 243 KB en 8vert) con el mismo detalle.
+    return 'https://library.vcvrack.com/screenshots/400/' . rawurlencode($trozos[0]) . '/' . rawurlencode($trozos[1]) . '.webp';
+}
+
+/**
+ * Datos de un enlace de YouTube: id, miniatura y segundo al que apunta.
+ *
+ * La miniatura sale del id, asi que no hace falta ni campo ni llamada a la API. Solo
+ * el titulo del video necesitaria una peticion, y por eso no se pide: la promesa del
+ * glosario es "aqui lo explico en el minuto tal", y para eso basta el momento.
+ *
+ * Devuelve [] si el enlace no es de YouTube, que es la forma de no pintar miniatura.
+ */
+function agl_video($url) {
+    $url    = trim((string) $url);
+    $partes = wp_parse_url($url);
+    if (empty($partes['host'])) {
+        return [];
+    }
+
+    $host = strtolower(preg_replace('/^www\./', '', $partes['host']));
+    $args = [];
+    if (!empty($partes['query'])) {
+        parse_str($partes['query'], $args);
+    }
+
+    if ('youtu.be' === $host) {
+        $id = trim((string) ($partes['path'] ?? ''), '/');
+    } elseif ('youtube.com' === $host || 'm.youtube.com' === $host) {
+        $id = $args['v'] ?? '';
+        if ('' === $id && !empty($partes['path']) && preg_match('#^/(?:embed|shorts|live)/([^/]+)#', $partes['path'], $m)) {
+            $id = $m[1];
+        }
+    } else {
+        return [];
+    }
+
+    if (!preg_match('/^[A-Za-z0-9_-]{11}$/', (string) $id)) {
+        return [];
+    }
+
+    // El momento puede venir como 5629 o como 1h33m49s.
+    $segundos = 0;
+    $t        = (string) ($args['t'] ?? $args['start'] ?? '');
+    if (ctype_digit($t)) {
+        $segundos = (int) $t;
+    } elseif (preg_match('/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/', $t, $m) && $t !== '') {
+        $segundos = ((int) ($m[1] ?? 0)) * 3600 + ((int) ($m[2] ?? 0)) * 60 + ((int) ($m[3] ?? 0));
+    }
+
+    return [
+        'id'        => $id,
+        'url'       => $url,
+        'miniatura' => 'https://i.ytimg.com/vi/' . $id . '/mqdefault.jpg',
+        'segundos'  => $segundos,
+        'momento'   => $segundos > 0 ? agl_momento($segundos) : '',
+    ];
+}
+
+/** Segundos a h:mm:ss (o m:ss si no llega a la hora). */
+function agl_momento($segundos) {
+    $h = intdiv($segundos, 3600);
+    $m = intdiv($segundos % 3600, 60);
+    $s = $segundos % 60;
+
+    return $h > 0
+        ? sprintf('%d:%02d:%02d', $h, $m, $s)
+        : sprintf('%d:%02d', $m, $s);
 }
 
 /** Primera letra para el indice A-Z; lo que no sea A-Z cae en "#". */
@@ -300,6 +442,12 @@ function agl_metabox_html($post) {
     $library = get_post_meta($post->ID, 'agl_url_library', true);
     $alias   = get_post_meta($post->ID, 'agl_alias', true);
     $videos  = get_post_meta($post->ID, 'agl_videos', true);
+    $autor   = get_post_meta($post->ID, 'agl_autor', true);
+    $manual  = get_post_meta($post->ID, 'agl_manual', true);
+    $web     = get_post_meta($post->ID, 'agl_web', true);
+    $etiq    = get_post_meta($post->ID, 'agl_etiquetas', true);
+    $afiliado = get_post_meta($post->ID, 'agl_afiliado', true);
+    $captura = agl_captura($post->ID);
     ?>
     <style>.agl-campo{margin:12px 0}.agl-campo label{display:block;font-weight:600;margin-bottom:4px}.agl-campo input[type=text],.agl-campo textarea{width:100%}.agl-campo p.description{margin-top:4px}</style>
     <div class="agl-campo">
@@ -307,8 +455,14 @@ function agl_metabox_html($post) {
         <select name="agl_tipo" id="agl_tipo">
             <option value="concepto" <?php selected($tipo, 'concepto'); ?>>Concepto</option>
             <option value="modulo" <?php selected($tipo, 'modulo'); ?>>Módulo o dispositivo</option>
+            <option value="marca" <?php selected($tipo, 'marca'); ?>>Marca / fabricante</option>
+            <option value="software" <?php selected($tipo, 'software'); ?>>Software</option>
         </select>
-        <p class="description">Los módulos muestran marca, enlace y vídeos donde aparecen.</p>
+        <p class="description">
+            <strong>Módulo:</strong> la captura sale sola del enlace a la library.<br>
+            <strong>Marca:</strong> lista sus módulos que están en el glosario.<br>
+            <strong>Software:</strong> imagen destacada, web y enlace de afiliado.
+        </p>
     </div>
     <div class="agl-campo">
         <label for="agl_marca">Marca / fabricante</label>
@@ -316,7 +470,35 @@ function agl_metabox_html($post) {
     </div>
     <div class="agl-campo">
         <label for="agl_url_library">Enlace a la ficha oficial</label>
-        <input type="text" name="agl_url_library" id="agl_url_library" value="<?php echo esc_attr($library); ?>" placeholder="https://library.vcvrack.com/...">
+        <input type="text" name="agl_url_library" id="agl_url_library" value="<?php echo esc_attr($library); ?>" placeholder="https://library.vcvrack.com/Marca/Modulo">
+        <p class="description">
+            Si tiene la forma <code>library.vcvrack.com/Marca/Modulo</code>, la captura sale sola de ahi.
+            <?php if ($captura): ?>
+                <br><img src="<?php echo esc_url($captura); ?>" alt="" style="max-height:120px;margin-top:6px">
+            <?php endif; ?>
+        </p>
+    </div>
+    <div class="agl-campo">
+        <label for="agl_autor">Autor</label>
+        <input type="text" name="agl_autor" id="agl_autor" value="<?php echo esc_attr($autor); ?>" placeholder="VCV, Befaco, Andrew Belt...">
+    </div>
+    <div class="agl-campo">
+        <label for="agl_manual">Manual</label>
+        <input type="text" name="agl_manual" id="agl_manual" value="<?php echo esc_attr($manual); ?>" placeholder="https://...">
+    </div>
+    <div class="agl-campo">
+        <label for="agl_web">Web oficial</label>
+        <input type="text" name="agl_web" id="agl_web" value="<?php echo esc_attr($web); ?>" placeholder="https://...">
+    </div>
+    <div class="agl-campo">
+        <label for="agl_afiliado">Enlace de afiliado</label>
+        <input type="text" name="agl_afiliado" id="agl_afiliado" value="<?php echo esc_attr($afiliado); ?>" placeholder="https://...">
+        <p class="description">Si se rellena, sustituye a la web oficial y sale marcado como <code>sponsored</code>.</p>
+    </div>
+    <div class="agl-campo">
+        <label for="agl_etiquetas">Etiquetas</label>
+        <textarea name="agl_etiquetas" id="agl_etiquetas" rows="3" placeholder="Una por línea: Attenuator, Polyphonic..."><?php echo esc_textarea($etiq); ?></textarea>
+        <p class="description">Las de la ficha de la library. Se pintan como pills en la ficha.</p>
     </div>
     <div class="agl-campo">
         <label for="agl_alias">Cómo lo transcribe mal Whisper</label>
@@ -341,19 +523,19 @@ function agl_guardar($post_id) {
         return;
     }
 
-    $texto = ['agl_marca', 'agl_url_library'];
+    $texto = ['agl_marca', 'agl_url_library', 'agl_autor', 'agl_manual', 'agl_web', 'agl_afiliado'];
     foreach ($texto as $campo) {
         if (isset($_POST[$campo])) {
             update_post_meta($post_id, $campo, sanitize_text_field(wp_unslash($_POST[$campo])));
         }
     }
-    foreach (['agl_alias', 'agl_videos'] as $campo) {
+    foreach (['agl_alias', 'agl_videos', 'agl_etiquetas'] as $campo) {
         if (isset($_POST[$campo])) {
             update_post_meta($post_id, $campo, sanitize_textarea_field(wp_unslash($_POST[$campo])));
         }
     }
     if (isset($_POST['agl_tipo'])) {
-        $tipo = in_array($_POST['agl_tipo'], ['concepto', 'modulo'], true) ? $_POST['agl_tipo'] : 'concepto';
+        $tipo = in_array($_POST['agl_tipo'], agl_tipos(), true) ? $_POST['agl_tipo'] : 'concepto';
         update_post_meta($post_id, 'agl_tipo', $tipo);
     }
 }

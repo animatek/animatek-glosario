@@ -36,8 +36,26 @@ compactas: meter las definiciones dentro rompería el grid.
 ## Cómo se usa
 
 - **Admin → Glosario**: añadir y editar términos como quien escribe un post.
-- **Campos propios**: tipo (concepto o módulo), marca, enlace a la ficha oficial, los
-  errores de transcripción de Whisper y los vídeos donde aparece.
+- **Cuatro tipos de ficha**, y cada uno enseña lo suyo:
+
+  | Tipo | Qué muestra |
+  |---|---|
+  | `concepto` | Definición + dónde lo explico |
+  | `modulo` | Captura deducida de la library, marca, autor, manual, web, etiquetas |
+  | `marca` | Su enlace + los módulos suyos que están en el glosario |
+  | `software` | Imagen destacada, web oficial o enlace de afiliado, documentación |
+
+- **Campos propios**: tipo, marca, enlace a la ficha oficial, autor, manual, web oficial,
+  enlace de afiliado, etiquetas, los errores de transcripción de Whisper y los vídeos
+  donde aparece.
+- **La imagen**: los módulos no la necesitan (se deduce, ver abajo); software y marcas
+  usan la **imagen destacada** de siempre, subida a la mediateca.
+- **La captura del módulo no es un campo.** `agl_captura()` la deduce del enlace a la
+  ficha oficial: `library.vcvrack.com/Marca/Modulo` →
+  `library.vcvrack.com/screenshots/400/Marca/Modulo.webp`. Guardarla aparte sería el mismo
+  dato dos veces, y así se arregla sola en cuanto se corrige un enlace roto. Los enlaces
+  que no tienen esa forma (`/?brand=Vult`, `/squinkylabs-plug1`) no dan captura: son
+  páginas de marca, no de módulo.
 
 ## Alimentarlo desde el pipeline
 
